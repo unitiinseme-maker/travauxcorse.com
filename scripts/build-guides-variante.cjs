@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'), f=p=>path.join(root,p);
 const {page,e}=require('../lib/content-render');
 const {SITE_ORIGIN}=require('../lib/site-config');
-const local=require('../content/guides-locaux-variante.cjs');
+const local=[...require('../content/guides-locaux-variante.cjs'),...require('../content/guides-locaux-suite.cjs')];
 const rows=fs.readFileSync(f('content/guides-regionaux-variante.txt'),'utf8').trim().split(/\r?\n/).map(x=>x.split('|'));
 const refs={terrassement:['macon-bastia'],etancheite:['couvreur-calvi'], 'portails-clotures':['menuiseries-exterieures-bastia'], 'serrurerie-metallerie':['menuiseries-exterieures-bastia'],parquet:['carreleur-calvi'],'cuisine-agencement':['menuiseries-interieures-bastia','plombier-bastia'],photovoltaique:['couvreur-calvi'],'borne-recharge':['electricien-borgo'],piscine:['terrassement-corse'],paysagisme:['terrassement-corse'],assainissement:['terrassement-corse','plombier-lucciana'],'architecture-maitrise-oeuvre':['renover-maison-corse'],'etudes-diagnostics':['renover-maison-corse'],'decoration-design':['menuiseries-interieures-bastia']};
 const link=(slug,text)=>'<a href="/conseils/'+e(slug)+'/">'+e(text)+'</a>';
