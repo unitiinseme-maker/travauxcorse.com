@@ -1,0 +1,30 @@
+aleria|Aléria|Précisez le lieu-dit si la voie d’accès n’est pas évidente, et joignez le dernier embranchement au plan.
+bastia|Bastia|En immeuble, relevez les dimensions de l’ascenseur et des paliers, et indiquez qui gère l’accès aux parties communes.
+belgodere|Belgodère|Précisez si le chantier se situe au village ou dans un autre secteur et photographiez le passage le plus étroit.
+biguglia|Biguglia|Indiquez les créneaux où l’entrée doit rester libre et où une livraison peut se faire sans bloquer le passage.
+borgo|Borgo|Distinguez le lieu des travaux du point d’arrivée des véhicules et précisez la distance entre les deux.
+calenzana|Calenzana|Si le chantier est en retrait, notez la largeur du chemin et la possibilité de faire demi-tour avant la visite.
+calvi|Calvi|Si le bien est occupé par intermittence, indiquez les dates disponibles pour la visite, les travaux et la réception.
+castellare-di-casinca|Castellare-di-Casinca|Pour un accès en pente ou par marches, prenez une photo depuis la voie jusqu’à la zone de travaux.
+cervione|Cervione|Précisez le hameau ou secteur et joignez, si utile, un croquis de l’accès entre la rue et le bien.
+corte|Corte|Pour un chantier dans un immeuble ancien, relevez les marches, angles serrés et contraintes de passage dans les escaliers.
+furiani|Furiani|Sur un site occupé, délimitez les passages à maintenir pour les occupants et les zones utilisables pour les fournitures.
+ghisonaccia|Ghisonaccia|Si des matériaux doivent être livrés, prévoyez un point de déchargement et dites si le stockage sur place est possible.
+ile-rousse|L’Île-Rousse|Dans une rue où l’arrêt est difficile, précisez le point de livraison possible et la distance à parcourir jusqu’au bien.
+lucciana|Lucciana|Indiquez un point de rendez-vous clair et séparez les contraintes de livraison de celles de l’intervention dans le logement.
+monticello|Monticello|Pour un accès en pente, joignez une vue de l’entrée et une vue depuis la parcelle, avec les zones de manœuvre possibles.
+oletta|Oletta|Pour une maison en retrait, précisez si le véhicule peut accéder à la propriété ou doit rester en bord de voie.
+patrimonio|Patrimonio|Avant de retenir une intervention visible depuis l’extérieur, notez les éléments de façade ou de clôture à conserver.
+penta-di-casinca|Penta-di-Casinca|Précisez l’adresse ou le lieu-dit et signalez la présence de marches entre l’entrée et la zone concernée.
+prunelli-di-fiumorbo|Prunelli-di-Fiumorbo|Sur un terrain comportant plusieurs bâtiments, marquez sur le plan celui qui est concerné et l’accès à privilégier.
+saint-florent|Saint-Florent|Si le bien est occupé une partie de l’année, convenez avant devis des périodes d’accès et de remise en service.
+san-giuliano|San-Giuliano|Si l’entrée débouche sur une voie partagée, indiquez les passages qui doivent rester accessibles pendant le chantier.
+san-martino-di-lota|San-Martino-di-Lota|Pour un chantier en contrebas ou au-dessus de la rue, indiquez la différence de niveau et le parcours de manutention.
+san-nicolao|San-Nicolao|En résidence, confirmez les modalités d’accès, les horaires de chantier et le contact sur place avant de réserver une visite.
+santa-lucia-di-moriani|Santa-Lucia-di-Moriani|Si plusieurs travaux sont prévus dans le logement, indiquez quelle pièce doit rester utilisable en priorité.
+santa-maria-di-lota|Santa-Maria-di-Lota|Dans un accès étroit, notez les obstacles fixes et si les fournitures peuvent être amenées par un second passage.
+taglio-isolaccio|Taglio-Isolaccio|Pour une maison sur une parcelle partagée, matérialisez les limites et précisez le passage qui peut être utilisé pour le chantier.
+ventiseri|Ventiseri|Si l’accès s’effectue par un chemin, précisez sa surface et signalez si certaines parties sont difficiles après la pluie.
+venzolasca|Venzolasca|Prévoyez deux vues de la zone à équiper : une depuis l’arrivée et une depuis le chantier, pour montrer les différences de niveau.
+vescovato|Vescovato|Si le bien donne directement sur la rue, distinguez l’accès des occupants du point où le matériel pourrait être déposé.
+ville-di-pietrabugno|Ville-di-Pietrabugno|Pour un immeuble ou un chantier sur plusieurs niveaux, indiquez l’étage, la présence d’un ascenseur et les passages extérieurs possibles.
