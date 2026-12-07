@@ -76,6 +76,15 @@
   }
   function start(){
     if(active)return;active=true;window['ga-disable-'+id]=false;
+    const campaignKey='tc-campaign-session-v1';
+    const current=Object.fromEntries(new URL(cleanUrl(location.href,true)).searchParams);
+    try{
+      if(current.utm_source)sessionStorage.setItem(campaignKey,JSON.stringify({at:Date.now(),values:current}));
+    }catch{}
+    window.tcCampaign=()=>{
+      if(window['ga-disable-'+id])return {};
+      try{const item=JSON.parse(sessionStorage.getItem(campaignKey));return item&&Date.now()-item.at<1800000?item.values:{};}catch{return {};}
+    };
     window.dataLayer=window.dataLayer||[];
     window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};
     gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
@@ -99,7 +108,7 @@
     try{localStorage.setItem(key,JSON.stringify({value,at:Date.now()}));}catch{}
     banner?.remove();banner=null;
     if(value==='accepted'){start();}else{
-      window['ga-disable-'+id]=true;clearCookies();
+      window['ga-disable-'+id]=true;try{sessionStorage.removeItem('tc-campaign-session-v1');}catch{}clearCookies();
       if(loaded)location.reload();
     }
   }
@@ -154,5 +163,22 @@
       source_path: location.pathname,
       destination_path: target.pathname
     });
+  });
+})();
+
+// Consent-gated interactions; event payloads never include entered form values.
+(()=>{
+  if(window.self!==window.top||/^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname))return;
+  const started=new WeakSet();
+  const track=(name,values)=>{if(typeof window.gtag==='function'&&!window['ga-disable-G-PQC9YN0CCB'])window.gtag('event',name,values);};
+  document.addEventListener('input',event=>{
+    const form=event.target.closest('form[data-lead-form],form[data-request-form]');
+    if(!form||started.has(form)||typeof window.gtag!=='function'||window['ga-disable-G-PQC9YN0CCB'])return;
+    started.add(form);track('project_form_start',{form_type:form.hasAttribute('data-lead-form')?'callback':'project'});
+  });
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('a[href]');if(!link)return;
+    if(link.protocol==='tel:')track('phone_click',{method:'website'});
+    if(link.protocol==='mailto:')track('email_click',{method:'website'});
   });
 })();

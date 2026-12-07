@@ -681,6 +681,7 @@ function sendProjectByEmail(draft, sourceForm) {
   const payload = {
     _subject: draft.subject || "TravauxCorse — Nouvelle demande de travaux",
     _template: "table",
+    Campagne: JSON.stringify(window.tcCampaign?.() || {}),
     _captcha: "true",
     name: draft.name,
     email: draft.email,
