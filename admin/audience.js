@@ -72,12 +72,23 @@
     url.searchParams.set('utm_medium',$('acq-medium').value);
     url.searchParams.set('utm_campaign',name);
     if(content)url.searchParams.set('utm_content',content);
-    $('acq-link').value=url.href;$('acq-message').textContent='Lien prêt à partager.';
+    $('acq-link').value=url.href;$('acq-qr').disabled=false;$('acq-message').textContent='Lien prêt à partager.';
   });
   $('acq-copy').addEventListener('click',async()=>{
     if(!$('acq-link').value)return;
     try{await navigator.clipboard.writeText($('acq-link').value);$('acq-message').textContent='Lien copié.';}
     catch{$('acq-link').select();$('acq-message').textContent='Copiez le lien sélectionné.';}
+  });
+  $('acq-qr').addEventListener('click',async()=>{
+    const link=$('acq-link').value;if(!link)return;
+    const button=$('acq-qr');button.disabled=true;
+    try{
+      const response=await fetch('/api/audience?qr='+encodeURIComponent(link),{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw Error('QR code indisponible.');
+      const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+      a.href=url;a.download='TravauxCorse-QR-partenaire.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      $('acq-message').textContent='PDF téléchargé.';
+    }catch(error){$('acq-message').textContent=error.message;}finally{button.disabled=false;}
   });
   setInterval(() => {if (!document.hidden && !panel.hidden) load();}, 300000);
   load();
