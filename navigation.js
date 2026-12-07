@@ -50,10 +50,30 @@
 (()=>{
   if(window.self!==window.top || window.tcAnalyticsInstalled || /^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname))return;
   window.tcAnalyticsInstalled=true;
-  const id='G-ZE60839KNB',key='tc-analytics-consent-v1',ttl=180*24*60*60*1000;
+  const id='G-PQC9YN0CCB',key='tc-analytics-consent-v1',ttl=180*24*60*60*1000;
   let active=false,loaded=false,banner;
   function read(){try{const v=JSON.parse(localStorage.getItem(key));return v&&Date.now()-v.at<ttl&&['accepted','refused'].includes(v.value)?v.value:null;}catch{return null;}}
-  function cleanUrl(value){try{const u=new URL(value);return u.origin+u.pathname;}catch{return '';}}
+  function cleanUrl(value,includeCampaign=false){
+    try{
+      const u=new URL(value), safe=new URL(u.origin+u.pathname);
+      // Only controlled campaign slugs; discard arbitrary query strings and fragments.
+      if(includeCampaign && u.origin===location.origin){
+        const sources=new Set(['facebook','facebook_groups','instagram','tiktok','youtube','partenaire','google','newsletter']);
+        const media=new Set(['social','organic_social','referral','qr','email','organic','cpc']);
+        const source=u.searchParams.get('utm_source');
+        if(sources.has(source)){
+          safe.searchParams.set('utm_source',source);
+          const medium=u.searchParams.get('utm_medium');
+          if(media.has(medium))safe.searchParams.set('utm_medium',medium);
+          for(const name of ['utm_campaign','utm_content']){
+            const token=u.searchParams.get(name);
+            if(token && /^[a-z][a-z0-9_-]{0,59}$/.test(token) && !/\d{7,}/.test(token))safe.searchParams.set(name,token);
+          }
+        }
+      }
+      return safe.href;
+    }catch{return '';}
+  }
   function start(){
     if(active)return;active=true;window['ga-disable-'+id]=false;
     window.dataLayer=window.dataLayer||[];
@@ -61,8 +81,11 @@
     gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
     if(!loaded){
       loaded=true;gtag('js',new Date());
-      gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:15552000,cookie_update:false,page_location:cleanUrl(location.href),page_referrer:cleanUrl(document.referrer)});
+      gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:15552000,cookie_update:false,page_location:cleanUrl(location.href,true),page_referrer:cleanUrl(document.referrer)});
       const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(s);
+      // GTM shares the existing consent gate; configure the container without a duplicate GA4 page-view tag.
+      window.dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'});
+      const gtm=document.createElement('script');gtm.async=true;gtm.src='https://www.googletagmanager.com/gtm.js?id=GTM-TJ22CLWS';gtm.dataset.tcGtm='';document.head.append(gtm);
     }
   }
   function clearCookies(){
@@ -126,7 +149,7 @@
     let target;
     try {target=new URL(link.href, location.href);}catch{return;}
     if(target.origin!==location.origin || target.pathname!=='/deposer-une-demande/')return;
-    if(typeof window.gtag!=='function' || window['ga-disable-G-ZE60839KNB'])return;
+    if(typeof window.gtag!=='function' || window['ga-disable-G-PQC9YN0CCB'])return;
     window.gtag('event', 'project_cta_click', {
       source_path: location.pathname,
       destination_path: target.pathname

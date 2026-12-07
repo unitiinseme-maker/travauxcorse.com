@@ -45,7 +45,7 @@
         document.querySelectorAll('[data-lead-capture]').forEach(node => {
           if ((node.dataset.leadCapture || 'page') === key) { const activeForm = node.querySelector('form'); if (activeForm) showSuccess(activeForm); }
         });
-        if (typeof window.gtag === 'function' && !window['ga-disable-G-ZE60839KNB']) window.gtag('event','generate_lead',{lead_type:'callback',method:'website'});
+        if (typeof window.gtag === 'function' && !window['ga-disable-G-PQC9YN0CCB']) window.gtag('event','generate_lead',{lead_type:'callback',method:'website'});
       } catch (error) {status.textContent = error.name === 'TimeoutError' ? 'La réponse prend trop de temps. Réessayez : votre demande ne sera pas envoyée deux fois.' : error.message; status.focus();}
       finally {draft.sending = false; if (button.isConnected) button.disabled = false;}
     });
