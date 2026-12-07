@@ -65,7 +65,7 @@
       const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(s);
       // GTM shares the existing consent gate; configure the container without a duplicate GA4 page-view tag.
       window.dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'});
-      const gtm=document.createElement('script');gtm.async=true;gtm.src='https://www.googletagmanager.com/gtm.js?id=GTM-53JSZPFW';gtm.dataset.tcGtm='';document.head.append(gtm);
+      const gtm=document.createElement('script');gtm.async=true;gtm.src='https://www.googletagmanager.com/gtm.js?id=GTM-TJ22CLWS';gtm.dataset.tcGtm='';document.head.append(gtm);
     }
   }
   function clearCookies(){
