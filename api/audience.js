@@ -9,6 +9,30 @@ module.exports = async function(req, res) {
   if (req.method !== 'GET') {res.setHeader('Allow', 'GET'); return send(405, {error: 'Méthode non autorisée.'});}
   const config = cmsConfig();
   if (!config.secret || !config.password || !cmsSession(req, config)) return send(401, {error: 'Connexion administrateur nécessaire.'});
+  const qr = new URL(req.url, 'https://www.travauxcorse.com').searchParams.get('qr');
+  if(qr!==null){
+    try{
+      const u=new URL(qr);
+      const sources=['facebook','facebook_groups','instagram','tiktok','youtube','partenaire','newsletter','google'];
+      const media=['social','qr','referral','email','organic'];
+      const valid=s=>typeof s==='string'&&/^[a-z][a-z0-9_-]{0,59}$/.test(s)&&!/\d{7,}/.test(s);
+      if(u.origin!=='https://www.travauxcorse.com'||u.pathname!=='/deposer-une-demande/'||u.hash||u.username||u.password||!sources.includes(u.searchParams.get('utm_source'))||!media.includes(u.searchParams.get('utm_medium'))||!valid(u.searchParams.get('utm_campaign'))||(u.searchParams.has('utm_content')&&!valid(u.searchParams.get('utm_content')))||[...u.searchParams.keys()].some(k=>!['utm_source','utm_medium','utm_campaign','utm_content'].includes(k)||u.searchParams.getAll(k).length!==1))return send(400,{error:'Lien de campagne invalide.'});
+      const PDFDocument=require('pdfkit');
+      const matrix=require('../lib/campaign-qr')(u.href);
+      const doc=new PDFDocument({size:'A5',margin:32});
+      res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition','attachment; filename="TravauxCorse-QR-partenaire.pdf"');
+      doc.pipe(res);
+      doc.fillColor('#d96b20').fontSize(25).text('TravauxCorse',{align:'center'});
+      doc.moveDown().fillColor('#252525').fontSize(17).text('Vous avez un projet de travaux ?', {align:'center'});
+      doc.moveDown(.5).fontSize(11).text('Scannez ce code pour déposer votre demande.',{align:'center'});
+      const step=5, width=(matrix.length+8)*step,x=(doc.page.width-width)/2,y=doc.y+20;
+      doc.rect(x,y,width,width).fill('#ffffff');doc.fillColor('#000000');
+      matrix.forEach((row,i)=>row.forEach((on,j)=>{if(on)doc.rect(x+(j+4)*step,y+(i+4)*step,step,step).fill();}));
+      doc.y=y+width+12;doc.fillColor('#252525').fontSize(12).text('www.travauxcorse.com',{align:'center'});
+      doc.fontSize(9).text('Mise en relation avec des professionnels adaptés à votre projet.',{align:'center'});
+      return doc.end();
+    }catch(error){if(!res.headersSent)return send(400,{error:'Impossible de générer le QR code.'});return res.end();}
+  }
   const raw = new URL(req.url, 'https://www.travauxcorse.com').searchParams.get('days') || '7';
   if (!['1', '7'].includes(raw)) return send(400, {error: 'Choisissez aujourd’hui ou les 7 derniers jours.'});
   const token = process.env.CLOUDFLARE_ANALYTICS_TOKEN, account = process.env.CLOUDFLARE_ANALYTICS_ACCOUNT_ID;
