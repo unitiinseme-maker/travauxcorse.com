@@ -50,7 +50,7 @@
 (()=>{
   if(window.self!==window.top || window.tcAnalyticsInstalled || /^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname))return;
   window.tcAnalyticsInstalled=true;
-  const id='G-ZE60839KNB',key='tc-analytics-consent-v1',ttl=180*24*60*60*1000;
+  const id='G-PQC9YN0CCB',key='tc-analytics-consent-v1',ttl=180*24*60*60*1000;
   let active=false,loaded=false,banner;
   function read(){try{const v=JSON.parse(localStorage.getItem(key));return v&&Date.now()-v.at<ttl&&['accepted','refused'].includes(v.value)?v.value:null;}catch{return null;}}
   function cleanUrl(value){try{const u=new URL(value);return u.origin+u.pathname;}catch{return '';}}
@@ -129,7 +129,7 @@
     let target;
     try {target=new URL(link.href, location.href);}catch{return;}
     if(target.origin!==location.origin || target.pathname!=='/deposer-une-demande/')return;
-    if(typeof window.gtag!=='function' || window['ga-disable-G-ZE60839KNB'])return;
+    if(typeof window.gtag!=='function' || window['ga-disable-G-PQC9YN0CCB'])return;
     window.gtag('event', 'project_cta_click', {
       source_path: location.pathname,
       destination_path: target.pathname
