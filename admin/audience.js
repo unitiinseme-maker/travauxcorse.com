@@ -2,13 +2,14 @@
   const $ = id => document.getElementById(id);
   const login = $('audience-login'), panel = $('audience-panel'), status = $('audience-status');
   const format = new Intl.NumberFormat('fr-FR');
-  let data, busy = false;
+  let data, csrf, busy = false;
   async function json(response) {
     const result = await response.json();
     if (!response.ok) {
-      if (response.status === 401) {panel.hidden = true; login.hidden = false; data = null;}
+      if (response.status === 401) {login.dataset.authenticated='false';panel.hidden = true; login.hidden = false; data = null;}
       throw Error(result.error || 'Statistiques indisponibles.');
     }
+    if(response.ok)login.dataset.authenticated='true';
     return result;
   }
   function rows(id, values, columns) {
@@ -23,10 +24,28 @@
       td.colSpan = columns.length; td.textContent = 'Aucune donnée reçue pour cette période.'; tr.append(td); body.append(tr);
     }
   }
+  async function loadPerformance(){
+    const message=$('performance-status');
+    try{
+      const report=await json(await fetch('/api/audience?view=performance',{credentials:'same-origin',cache:'no-store'}));
+      csrf=report.csrf;login.hidden=true;panel.hidden=false;
+      const labels={ga4:'Google Analytics',searchConsole:'Search Console',metricool:'Metricool'};
+      const metrics={sessions:'Sessions',users:'Utilisateurs actifs',keyEvents:'Événements clés',clicks:'Clics Google',impressions:'Impressions Google',facebookImpressions:'Impressions Facebook',instagramImpressions:'Impressions Instagram',tiktokImpressions:'Impressions TikTok',youtubeImpressions:'Impressions YouTube',publications:'Contenus publiés'};
+      const values=[];
+      for(const source of ['ga4','searchConsole','metricool']){
+        const item=report.sources[source];
+        if(!item){values.push({label:labels[source],value:'Pas de relevé synchronisé',period:'—',at:'—'});continue;}
+        for(const row of item.rows)values.push({label:labels[source]+' — '+metrics[row.metric],value:row.value===null?'Indisponible':format.format(row.value)+(item.status==='limited'?' (partiel)':''),period:item.start+' → '+item.end,at:new Date(item.updatedAt).toLocaleString('fr-FR')});
+      }
+      rows('performance-rows',values,[r=>r.label,r=>r.value,r=>r.period,r=>r.at]);
+      message.textContent='Relevés issus des applications connectées. Synchronisation continue serveur non activée. '+Object.values(report.sources).map(s=>s.note).join(' ');
+    }catch(error){message.textContent=error.message;rows('performance-rows',[],[]);}
+  }
   async function load() {
     if (busy) return;
     busy = true; $('audience-period').disabled = true; $('audience-refresh').disabled = true; $('audience-export').disabled = true;
     status.textContent = 'Récupération des statistiques…';
+    const performance=loadPerformance();
     try {
       data = await json(await fetch(`/api/audience?days=${$('audience-period').value}`, {credentials: 'same-origin', cache: 'no-store'}));
       login.hidden = true; panel.hidden = false;
@@ -41,8 +60,8 @@
       rows('audience-sources', data.sources, [r => r.host || 'Origine non transmise', r => format.format(r.pageViews)]);
       status.textContent = `Dernière récupération : ${new Date(data.updatedAt).toLocaleString('fr-FR')}. Cache de 5 minutes maximum.`;
       $('audience-export').disabled = false;
-    } catch (error) {data = null; status.textContent = error.message;}
-    finally {busy = false; $('audience-period').disabled = false; $('audience-refresh').disabled = false;}
+    } catch (error) {data = null; for(const id of ['audience-views','audience-visits','audience-callbacks','acq-rate'])$(id).textContent='Indisponible'; for(const id of ['audience-daily','audience-pages','audience-sources'])rows(id,[],[r=>r]); status.textContent = error.message; if(login.dataset.authenticated==='true'){login.hidden=true;panel.hidden=false;} }
+    finally {await performance; busy = false; $('audience-period').disabled = false; $('audience-refresh').disabled = false;}
   }
   login.addEventListener('submit', async event => {
     event.preventDefault(); if (busy) return;
@@ -62,7 +81,17 @@
     const url = URL.createObjectURL(new Blob(['\ufeff' + records.map(row => row.map(quote).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'}));
     const a = document.createElement('a'); a.href = url; a.download = `TravauxCorse-statistiques-${data.start}-${data.end}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  $('acq-campaign').addEventListener('submit', event => {
+  $('performance-import').addEventListener('change',async event=>{
+    const input=event.target,file=input.files[0];if(!file)return;
+    try{
+      if(file.size>30000)throw Error('Relevé trop volumineux.');
+      if(!csrf)throw Error('Reconnectez-vous avant l’import.');
+      const body=JSON.parse(await file.text());
+      await json(await fetch('/api/audience?view=performance',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(body)}));
+      await loadPerformance();
+    }catch(error){$('performance-status').textContent=error.message;}finally{input.value='';}
+  });
+  $('acq-campaign').addEventListener('submit' , event => {
     event.preventDefault();
     const name=$('acq-name').value.trim(), content=$('acq-content').value.trim();
     const valid=s=>/^[a-z][a-z0-9_-]{0,59}$/.test(s)&&!/\d{7,}/.test(s);
@@ -74,6 +103,7 @@
     if(content)url.searchParams.set('utm_content',content);
     $('acq-link').value=url.href;$('acq-qr').disabled=false;$('acq-message').textContent='Lien prêt à partager.';
   });
+  $('acq-campaign').addEventListener('input',()=>{$('acq-link').value='';$('acq-qr').disabled=true;$('acq-message').textContent='Générez le lien après modification.';});
   $('acq-copy').addEventListener('click',async()=>{
     if(!$('acq-link').value)return;
     try{await navigator.clipboard.writeText($('acq-link').value);$('acq-message').textContent='Lien copié.';}

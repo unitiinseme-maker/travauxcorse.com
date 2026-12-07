@@ -31,5 +31,8 @@
   "private": true,
   "overrides": {
     "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0"
   }
 }

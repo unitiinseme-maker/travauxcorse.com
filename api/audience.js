@@ -6,9 +6,31 @@ module.exports = async function(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   const send = (status, value) => {res.statusCode = status; res.setHeader('Content-Type', 'application/json; charset=utf-8'); res.end(JSON.stringify(value));};
+  const query = new URL(req.url, 'https://www.travauxcorse.com').searchParams;
+  if(req.method==='POST' && query.get('view')==='performance'){
+    const crypto=require('node:crypto'),config=cmsConfig();
+    const auth=config.secret&&config.password&&cmsSession(req,config);
+    if(!auth)return send(401,{error:'Connexion administrateur nécessaire.'});
+    const expected=crypto.createHmac('sha256',config.secret).update(auth.nonce).digest('base64url');
+    if(!require('../lib/site-config').allowedAdminOrigin(req)||req.headers['x-csrf-token']!==expected)return send(403,{error:'Session invalide. Rechargez la page.'});
+    if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return send(415,{error:'JSON nécessaire.'});
+    try{
+      let body=req.body;
+      if(body===undefined){let raw='';for await(const chunk of req){raw+=chunk;if(Buffer.byteLength(raw)>30000)return send(413,{error:'Relevé trop volumineux.'});}body=JSON.parse(raw);}
+      if(typeof body==='string')body=JSON.parse(body);
+      if(Buffer.byteLength(JSON.stringify(body))>30000)return send(413,{error:'Relevé trop volumineux.'});
+      require('../lib/performance-store').validate(body);
+      await require('../lib/performance-store').save(body);
+      return send(200,{saved:true});
+    }catch(error){return send(error.message.includes('invalide')||error.message.includes('dupliqué')||error instanceof SyntaxError?400:503,{error:'Synchronisation non confirmée.'});}
+  }
   if (req.method !== 'GET') {res.setHeader('Allow', 'GET'); return send(405, {error: 'Méthode non autorisée.'});}
   const config = cmsConfig();
   if (!config.secret || !config.password || !cmsSession(req, config)) return send(401, {error: 'Connexion administrateur nécessaire.'});
+  if(query.get('view')==='performance'){
+    try{return send(200,{csrf:require('node:crypto').createHmac('sha256',config.secret).update(cmsSession(req,config).nonce).digest('base64url'),sources:await require('../lib/performance-store').load(),mode:'connector_snapshots',autonomousSync:false});}
+    catch{return send(503,{error:'Relevés externes momentanément indisponibles.'});}
+  }
   const qr = new URL(req.url, 'https://www.travauxcorse.com').searchParams.get('qr');
   if(qr!==null){
     try{
@@ -25,7 +47,7 @@ module.exports = async function(req, res) {
       doc.fillColor('#d96b20').fontSize(25).text('TravauxCorse',{align:'center'});
       doc.moveDown().fillColor('#252525').fontSize(17).text('Vous avez un projet de travaux ?', {align:'center'});
       doc.moveDown(.5).fontSize(11).text('Scannez ce code pour déposer votre demande.',{align:'center'});
-      const step=5, width=(matrix.length+8)*step,x=(doc.page.width-width)/2,y=doc.y+20;
+      const step=3.5, width=(matrix.length+8)*step,x=(doc.page.width-width)/2,y=doc.y+20;
       doc.rect(x,y,width,width).fill('#ffffff');doc.fillColor('#000000');
       matrix.forEach((row,i)=>row.forEach((on,j)=>{if(on)doc.rect(x+(j+4)*step,y+(i+4)*step,step,step).fill();}));
       doc.y=y+width+12;doc.fillColor('#252525').fontSize(12).text('www.travauxcorse.com',{align:'center'});
