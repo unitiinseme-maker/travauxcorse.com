@@ -63,6 +63,9 @@
       loaded=true;gtag('js',new Date());
       gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,cookie_expires:15552000,cookie_update:false,page_location:cleanUrl(location.href),page_referrer:cleanUrl(document.referrer)});
       const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(s);
+      // GTM shares the existing consent gate; configure the container without a duplicate GA4 page-view tag.
+      window.dataLayer.push({'gtm.start':Date.now(),event:'gtm.js'});
+      const gtm=document.createElement('script');gtm.async=true;gtm.src='https://www.googletagmanager.com/gtm.js?id=GTM-53JSZPFW';gtm.dataset.tcGtm='';document.head.append(gtm);
     }
   }
   function clearCookies(){
