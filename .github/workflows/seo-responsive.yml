@@ -39,7 +39,7 @@ jobs:
           const path = require('node:path');
           const assert = require('node:assert/strict');
           const root = process.cwd();
-          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse'];
+          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse','plombier-lucciana','plombier-biguglia','renovation-salle-de-bains-corse'];
           const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
           let allowSuccess = false;
           const server = http.createServer(async (req,res)=>{
