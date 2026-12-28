@@ -1,0 +1,120 @@
+name: Controle responsive SEO
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/seo-responsive.yml'
+      - 'conseils/**/index.html'
+      - 'deposer-une-demande/index.html'
+      - 'styles.css'
+      - 'navigation.js'
+      - 'lead-capture.js'
+      - 'app.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  responsive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Installer le pilote navigateur
+        run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+      - name: Verifier les pages commerciales sur quatre tailles
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          mkdir -p "${RUNNER_TEMP}/seo-screens"
+          export SEO_SCREEN_DIR="${RUNNER_TEMP}/seo-screens"
+          node <<'NODE'
+          const { chromium } = require('playwright-core');
+          const http = require('node:http');
+          const fs = require('node:fs/promises');
+          const path = require('node:path');
+          const assert = require('node:assert/strict');
+          const root = process.cwd();
+          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse'];
+          const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
+          let allowSuccess = false;
+          const server = http.createServer(async (req,res)=>{
+            const url = new URL(req.url,'http://127.0.0.1');
+            const json = (code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
+            if (url.pathname === '/api/ingest-request' && req.method === 'POST') return allowSuccess ? json(200,{received:true}) : json(500,{error:'Echec simule'});
+            if (req.method !== 'GET' && req.method !== 'HEAD') return json(405,{error:'Test uniquement'});
+            if (url.pathname === '/api/categories') return json(200,[{name:'Plomberie',active:true},{name:'Électricité',active:true}]);
+            if (url.pathname.startsWith('/api/')) return json(200,{});
+            const file = path.resolve(root,'.'+decodeURIComponent(url.pathname)+(url.pathname.endsWith('/')?'index.html':''));
+            if (!file.startsWith(root+path.sep)) return json(403,{});
+            try {const bytes=await fs.readFile(file);res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(bytes);}
+            catch {json(404,{});}
+          });
+          (async()=>{
+            await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+            const origin='http://127.0.0.1:'+server.address().port;
+            const browser=await chromium.launch({executablePath:process.env.CHROME_BIN,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+            const context=async (width,height)=>{
+              const c=await browser.newContext({viewport:{width,height}});
+              // Aucune mesure externe, aucun contact, aucun envoi réel.
+              await c.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.fulfill({status:200,body:'',contentType:'application/javascript'}));
+              return c;
+            };
+            try {
+              for(const [width,height] of [[320,640],[390,844],[768,1024],[1440,900]]){
+                const c=await context(width,height);
+                const page=await c.newPage();
+                for(const slug of slugs){
+                  const route='/conseils/'+slug+'/';
+                  const errors=[];
+                  const onError=e=>errors.push(String(e));page.on('pageerror',onError);
+                  const response=await page.goto(origin+route,{waitUntil:'networkidle'});
+                  assert.equal(response.status(),200);
+                  if(await page.locator('[data-consent="refused"]').count())await page.locator('[data-consent="refused"]').click();
+                  const cta=page.locator('.editorial-hero a.primary.link-button');
+                  const output=await page.evaluate(()=>{
+                    const a=document.querySelector('.editorial-hero a.primary.link-button');
+                    const r=a.getBoundingClientRect();
+                    return {h1:document.querySelectorAll('h1').length,overflow:document.documentElement.scrollWidth>innerWidth,ctaWidth:r.width,ctaHeight:r.height,ctaBottom:r.bottom,canonical:document.querySelector('link[rel=canonical]').href,validLD:[...document.querySelectorAll('script[type="application/ld+json"]')].every(x=>{try{JSON.parse(x.textContent);return true;}catch{return false;}})};
+                  });
+                  if(width===390||width===1440)await page.screenshot({path:path.join(process.env.SEO_SCREEN_DIR,width+'-'+slug+'.png')});
+                  assert.equal(output.h1,1);assert.equal(output.overflow,false,slug+' deborde a '+width);
+                  assert.equal(output.canonical,'https://www.travauxcorse.com'+route);assert.ok(output.validLD);
+                  assert.equal(await cta.getAttribute('href'),'/deposer-une-demande/');assert.ok(await cta.isVisible());
+                  assert.ok(output.ctaWidth>0&&output.ctaHeight>=40,'CTA trop petit');
+                  const menu=page.locator('[data-tc-menu]');
+                  if(await menu.isVisible()){await menu.click();assert.equal(await menu.getAttribute('aria-expanded'),'true');await page.keyboard.press('Escape');assert.equal(await menu.getAttribute('aria-expanded'),'false');}
+                  await cta.click();await page.waitForURL(origin+'/deposer-une-demande/');
+                  await page.locator('form[data-lead-form]').waitFor({state:'visible'});
+                  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'formulaire deborde');
+                  assert.deepEqual(errors,[]);page.off('pageerror',onError);
+                  console.log(width+'px '+slug+' : CTA, lien, canonique, JSON-LD, menu et formulaire OK ; CTA bas a '+Math.round(output.ctaBottom)+'px');
+                }await c.close();
+              }
+              const c=await context(390,844),p=await c.newPage();
+              await p.goto(origin+'/conseils/plombier-bastia/');
+              await p.locator('[data-consent="accepted"]').waitFor();assert.equal(await p.evaluate(()=>typeof window.gtag),'undefined');
+              await p.locator('[data-consent="accepted"]').click();
+              await p.locator('.editorial-hero a.primary.link-button').click();await p.waitForURL(origin+'/deposer-une-demande/');
+              const f=p.locator('form[data-lead-form]');await f.waitFor();
+              await f.locator('[name=name]').fill('Test local');await f.locator('[name=phone]').fill('0600000000');await f.locator('[name=commune]').fill('Bastia');await f.locator('[name=contactConsent]').check();
+              const count=()=>p.evaluate(()=>window.dataLayer.filter(x=>x[0]==='event'&&x[1]==='generate_lead').length);
+              await f.locator('button[type=submit]').click();await p.getByText('Echec simule',{exact:true}).waitFor();assert.equal(await count(),0);
+              allowSuccess=true;await f.locator('button[type=submit]').click();await p.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();assert.equal(await count(),1);
+              console.log('Conversion : 0 evenement pour echec simule, 1 pour succes simule apres consentement. Aucun envoi reel.');
+              await c.close();
+            }finally{await browser.close();server.close();}
+          })().catch(error=>{console.error(error);server.close();process.exitCode=1;});
+          NODE
+      - name: Captures de controle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-responsive-captures
+          path: ${{ runner.temp }}/seo-screens
+          retention-days: 7
+          if-no-files-found: ignore
