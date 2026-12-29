@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id);
   const login = $('audience-login'), panel = $('audience-panel'), status = $('audience-status');
   const format = new Intl.NumberFormat('fr-FR');
-  let data, csrf, busy = false;
+  let data, requestStats, csrf, busy = false;
   async function json(response) {
     const result = await response.json();
     if (!response.ok) {
@@ -41,27 +41,49 @@
       message.textContent='Relevés issus des applications connectées. Synchronisation continue serveur non activée. '+Object.values(report.sources).map(s=>s.note).join(' ');
     }catch(error){message.textContent=error.message;rows('performance-rows',[],[]);}
   }
+  function renderRatio(){
+    const samePeriod=data&&requestStats&&data.start===requestStats.start&&data.end===requestStats.end;
+    $('acq-rate').textContent = samePeriod && Number.isFinite(requestStats.totalRequests) && Number.isFinite(data.visits) && data.visits>0 ? new Intl.NumberFormat('fr-FR',{style:'percent',maximumFractionDigits:2}).format(requestStats.totalRequests/data.visits) : 'Indisponible';
+  }
+  async function loadRequests(){
+    requestStats=null;
+    const ids=['audience-total','audience-callbacks','audience-details'];
+    for(const id of ids)$(id).textContent='—';
+    $('requests-status').textContent='Comptage des dossiers en cours…';
+    try{
+      const report=await json(await fetch('/api/audience?view=requests&days='+$('audience-period').value,{credentials:'same-origin',cache:'no-store'}));
+      if(!['totalRequests','callbackRequests','detailRequests'].every(key=>Number.isSafeInteger(report[key])&&report[key]>=0)||report.totalRequests!==report.callbackRequests+report.detailRequests)throw Error('Comptage incomplet.');
+      requestStats=report;
+      login.hidden=true;panel.hidden=false;
+      $('audience-total').textContent=format.format(report.totalRequests);
+      $('audience-callbacks').textContent=format.format(report.callbackRequests);
+      $('audience-details').textContent=format.format(report.detailRequests);
+      const date=s=>new Date(s+'T00:00:00Z').toLocaleDateString('fr-FR',{timeZone:'UTC'});
+      $('requests-status').textContent='Du '+date(report.start)+' au '+date(report.end)+' inclus (UTC).';
+    }catch(error){requestStats=null;for(const id of ids)$(id).textContent='Indisponible';$('requests-status').textContent=error.message;}
+    finally{renderRatio();}
+  }
   async function load() {
     if (busy) return;
     busy = true; $('audience-period').disabled = true; $('audience-refresh').disabled = true; $('audience-export').disabled = true;
     status.textContent = 'Récupération des statistiques…';
-    const performance=loadPerformance();
+    data=null;requestStats=null;$('audience-range').textContent='';renderRatio();
+    const performance=loadPerformance(),requests=loadRequests();
     try {
       data = await json(await fetch(`/api/audience?days=${$('audience-period').value}`, {credentials: 'same-origin', cache: 'no-store'}));
       login.hidden = true; panel.hidden = false;
       $('audience-views').textContent = format.format(data.pageViews);
       $('audience-visits').textContent = format.format(data.visits);
-      $('audience-callbacks').textContent = data.callbackRequests === null || data.callbackRequests === undefined ? 'Indisponible' : format.format(data.callbackRequests);
-      $('acq-rate').textContent = Number.isFinite(data.callbackRequests) && Number.isFinite(data.visits) && data.visits > 0 ? new Intl.NumberFormat('fr-FR',{style:'percent',maximumFractionDigits:2}).format(data.callbackRequests/data.visits) : 'Indisponible';
+      renderRatio();
       const date = s => new Date(`${s}T00:00:00Z`).toLocaleDateString('fr-FR', {timeZone: 'UTC'});
       $('audience-range').textContent = `Du ${date(data.start)} au ${date(data.end)} inclus.`;
       rows('audience-daily', [...data.daily].reverse(), [r => date(r.date), r => format.format(r.pageViews), r => format.format(r.visits)]);
       rows('audience-pages', data.pages, [r => r.path || '/', r => format.format(r.pageViews)]);
       rows('audience-sources', data.sources, [r => r.host || 'Origine non transmise', r => format.format(r.pageViews)]);
       status.textContent = `Dernière récupération : ${new Date(data.updatedAt).toLocaleString('fr-FR')}. Cache de 5 minutes maximum.`;
-      $('audience-export').disabled = false;
-    } catch (error) {data = null; for(const id of ['audience-views','audience-visits','audience-callbacks','acq-rate'])$(id).textContent='Indisponible'; for(const id of ['audience-daily','audience-pages','audience-sources'])rows(id,[],[r=>r]); status.textContent = error.message; if(login.dataset.authenticated==='true'){login.hidden=true;panel.hidden=false;} }
-    finally {await performance; busy = false; $('audience-period').disabled = false; $('audience-refresh').disabled = false;}
+
+    } catch (error) {data = null; for(const id of ['audience-views','audience-visits','acq-rate'])$(id).textContent='Indisponible'; for(const id of ['audience-daily','audience-pages','audience-sources'])rows(id,[],[r=>r]); status.textContent = error.message; if(login.dataset.authenticated==='true'){login.hidden=true;panel.hidden=false;} }
+    finally {await Promise.all([performance,requests]);busy=false;$('audience-period').disabled=false;$('audience-refresh').disabled=false;$('audience-export').disabled=!data&&!requestStats;renderRatio();}
   }
   login.addEventListener('submit', async event => {
     event.preventDefault(); if (busy) return;
@@ -75,11 +97,12 @@
   $('audience-refresh').addEventListener('click', load);
   $('audience-period').addEventListener('change', load);
   $('audience-export').addEventListener('click', () => {
-    if (!data) return;
+    if (!data&&!requestStats) return;
+    const period=requestStats||data;
     const quote = value => `"${String(value).replace(/^[=+@\-\t\r]/, "'$&").replaceAll('"', '""')}"`;
-    const records = [['Période', data.start, data.end], ['Mesure', 'Valeur'], ['Pages vues', data.pageViews], ['Visites Cloudflare', data.visits], ['Demandes de rappel enregistrées', data.callbackRequests ?? 'Indisponible'], [], ['Date UTC', 'Pages vues', 'Visites Cloudflare'], ...data.daily.map(r => [r.date, r.pageViews, r.visits]), [], ['Page', 'Pages vues'], ...data.pages.map(r => [r.path || '/', r.pageViews]), [], ['Origine', 'Pages vues'], ...data.sources.map(r => [r.host || 'Origine non transmise', r.pageViews])];
+    const records = [['Période UTC', period.start, period.end], ['Mesure', 'Valeur'], ['Pages vues', data?.pageViews ?? 'Indisponible'], ['Visites Cloudflare', data?.visits ?? 'Indisponible'], ['Total dossiers enregistrés', requestStats?.totalRequests ?? 'Indisponible'], ['Demandes de rappel enregistrées', requestStats?.callbackRequests ?? 'Indisponible'], ['Formulaires détaillés enregistrés', requestStats?.detailRequests ?? 'Indisponible'], [], ['Date UTC', 'Pages vues', 'Visites Cloudflare'], ...(data?.daily||[]).map(r => [r.date, r.pageViews, r.visits]), [], ['Page', 'Pages vues'], ...(data?.pages||[]).map(r => [r.path || '/', r.pageViews]), [], ['Origine', 'Pages vues'], ...(data?.sources||[]).map(r => [r.host || 'Origine non transmise', r.pageViews])];
     const url = URL.createObjectURL(new Blob(['\ufeff' + records.map(row => row.map(quote).join(';')).join('\r\n')], {type: 'text/csv;charset=utf-8'}));
-    const a = document.createElement('a'); a.href = url; a.download = `TravauxCorse-statistiques-${data.start}-${data.end}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const a = document.createElement('a'); a.href = url; a.download = `TravauxCorse-statistiques-${period.start}-${period.end}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   $('performance-import').addEventListener('change',async event=>{
     const input=event.target,file=input.files[0];if(!file)return;

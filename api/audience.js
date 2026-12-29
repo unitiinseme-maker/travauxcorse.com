@@ -1,6 +1,6 @@
 const {cmsConfig, cmsSession} = require('./editorial');
 const {audience} = require('../lib/audience');
-const {callbackCount} = require('../lib/callback-count');
+const {callbackCount, requestCounts} = require('../lib/callback-count');
 module.exports = async function(req, res) {
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -56,7 +56,15 @@ module.exports = async function(req, res) {
     }catch(error){if(!res.headersSent)return send(400,{error:'Impossible de générer le QR code.'});return res.end();}
   }
   const raw = new URL(req.url, 'https://www.travauxcorse.com').searchParams.get('days') || '7';
-  if (!['1', '7'].includes(raw)) return send(400, {error: 'Choisissez aujourd’hui ou les 7 derniers jours.'});
+  if (!['1', '7', '30'].includes(raw)) return send(400, {error: 'Choisissez aujourd’hui, les 7 ou les 30 derniers jours.'});
+  // Independent of Cloudflare and GA4; authenticated, aggregated private record counts only.
+  if(query.get('view')==='requests'){
+    try{
+      const counts=await requestCounts(Number(raw));
+      if(!counts)return send(503,{error:'Stockage des demandes non configuré.'});
+      return send(200,counts);
+    }catch{return send(503,{error:'Comptage des dossiers indisponible. Réessayez plus tard.'});}
+  }
   const token = process.env.CLOUDFLARE_ANALYTICS_TOKEN, account = process.env.CLOUDFLARE_ANALYTICS_ACCOUNT_ID;
   if (!token || !account) return send(503, {error: 'La connexion aux statistiques n’est pas encore configurée.'});
   try {
