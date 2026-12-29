@@ -9,6 +9,11 @@ on:
       - 'navigation.js'
       - 'lead-capture.js'
       - 'app.js'
+      - 'admin/statistiques/index.html'
+      - 'admin/audience.js'
+      - 'admin/performance.css'
+      - 'api/audience.js'
+      - 'lib/callback-count.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -47,6 +52,17 @@ jobs:
             const json = (code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
             if (url.pathname === '/api/ingest-request' && req.method === 'POST') return allowSuccess ? json(200,{received:true}) : json(500,{error:'Echec simule'});
             if (req.method !== 'GET' && req.method !== 'HEAD') return json(405,{error:'Test uniquement'});
+            if (url.pathname === '/api/audience') {
+              const view=url.searchParams.get('view'),days=url.searchParams.get('days')||'7';
+              const start=({'1':'2026-12-29','7':'2026-12-23','30':'2026-11-30'})[days],end='2026-12-29';
+              if(view==='performance')return json(200,{csrf:'local-test',sources:{}});
+              if(view==='requests'){
+                if(days==='1')return json(503,{error:'Comptage des dossiers indisponible.'});
+                return json(200,{start,end,timezone:'UTC',totalRequests:days==='7'?5:12,callbackRequests:days==='7'?2:4,detailRequests:days==='7'?3:8});
+              }
+              if(days==='30')return json(503,{error:'Cloudflare indisponible.'});
+              return json(200,{start,end,pageViews:300,visits:100,updatedAt:'2026-12-29T11:00:00Z',daily:[],pages:[],sources:[]});
+            }
             if (url.pathname === '/api/categories') return json(200,[{name:'Plomberie',active:true},{name:'Électricité',active:true}]);
             if (url.pathname.startsWith('/api/')) return json(200,{});
             const file = path.resolve(root,'.'+decodeURIComponent(url.pathname)+(url.pathname.endsWith('/')?'index.html':''));
@@ -107,6 +123,31 @@ jobs:
               allowSuccess=true;await f.locator('button[type=submit]').click();await p.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();assert.equal(await count(),1);
               console.log('Conversion : 0 evenement pour echec simule, 1 pour succes simule apres consentement. Aucun envoi reel.');
               await c.close();
+              // Private dashboard simulated locally; no actual administrator session, data or external requests.
+              for(const [width,height] of [[390,844],[1440,1000]]){
+                const ac=await context(width,height), ap=await ac.newPage();
+                const errors=[];ap.on('pageerror',e=>errors.push(String(e)));
+                await ap.goto(origin+'/admin/statistiques/');
+                await ap.waitForFunction(()=>document.getElementById('audience-total').textContent==='5'&&!document.getElementById('audience-period').disabled);
+                assert.equal(await ap.locator('#audience-details').innerText(),'3');assert.equal(await ap.locator('#audience-callbacks').innerText(),'2');
+                assert.match(await ap.locator('#acq-rate').innerText(),/5/);
+                assert.equal(await ap.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'Dashboard overflow');
+                await ap.locator('#requests-heading').scrollIntoViewIfNeeded();
+                await ap.screenshot({path:path.join(process.env.SEO_SCREEN_DIR,width+'-admin-statistiques.png')});
+                await ap.locator('#audience-period').selectOption('30');
+                await ap.waitForFunction(()=>document.getElementById('audience-total').textContent==='12'&&!document.getElementById('audience-period').disabled);
+                assert.equal(await ap.locator('#audience-views').innerText(),'Indisponible');
+                assert.equal(await ap.locator('#audience-details').innerText(),'8');
+                assert.ok(await ap.locator('#audience-export').isEnabled());
+                const downloadPromise=ap.waitForEvent('download');await ap.locator('#audience-export').click();
+                const download=await downloadPromise, csv=await fs.readFile(await download.path(),'utf8');
+                assert.ok(csv.includes('"Total dossiers enregistrés";"12"'));assert.ok(csv.includes('"Formulaires détaillés enregistrés";"8"'));
+                await ap.locator('#audience-period').selectOption('1');
+                await ap.waitForFunction(()=>document.getElementById('audience-total').textContent==='Indisponible'&&!document.getElementById('audience-period').disabled);
+                assert.equal(await ap.locator('#audience-visits').innerText(),'100');assert.equal(await ap.locator('#acq-rate').innerText(),'Indisponible');
+                assert.deepEqual(errors,[]);await ac.close();
+                console.log(width+'px Dashboard : compteurs, 7/30/1 jours, panne Cloudflare, panne stockage, export CSV OK.');
+              }
             }finally{await browser.close();server.close();}
           })().catch(error=>{console.error(error);server.close();process.exitCode=1;});
           NODE

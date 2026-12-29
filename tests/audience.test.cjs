@@ -41,11 +41,15 @@ test('private statistics reject anonymous and forged sessions before any upstrea
   };
   let r = await call(); assert.equal(r.statusCode, 401); assert.equal(r.headers['Cache-Control'], 'private, no-store');
   assert.equal((await call('GET', '__Host-tc-editor=forged.signature')).statusCode, 401);
+  assert.equal((await call('GET', '', '/api/audience?view=requests&days=7')).statusCode, 401);
   assert.equal((await call('POST')).statusCode, 405);
   const payload = Buffer.from(JSON.stringify({exp: Date.now() + 60000, nonce: 'test', password: crypto.createHash('sha256').update(process.env.CMS_ADMIN_PASSWORD).digest('hex')})).toString('base64url');
   const signature = crypto.createHmac('sha256', process.env.CMS_SECRET).update(payload).digest('base64url');
   const cookie = `__Host-tc-editor=${payload}.${signature}`;
   assert.equal((await call('GET', cookie, '/api/audience?days=999')).statusCode, 400);
+  assert.equal((await call('GET', cookie, '/api/audience?view=requests&days=999')).statusCode,400);
+  delete process.env.BLOB_STORE_ID;delete process.env.BLOB_READ_WRITE_TOKEN;
+  assert.equal((await call('GET', cookie, '/api/audience?view=requests&days=30')).statusCode,503);
   delete process.env.CLOUDFLARE_ANALYTICS_TOKEN;
   assert.equal((await call('GET', cookie)).statusCode, 503);
 });
