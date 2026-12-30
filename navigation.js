@@ -191,8 +191,18 @@
 // Consent-gated interactions; event payloads never include entered form values.
 (()=>{
   if(window.self!==window.top||/^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname))return;
-  const started=new Set();
-  const track=(name,values)=>{if(typeof window.gtag==='function'&&!window['ga-disable-G-PQC9YN0CCB'])window.gtag('event',name,values);};
+  const started=new Set(), reached=new Set();
+  const canTrack=()=>typeof window.gtag==='function'&&!window['ga-disable-G-PQC9YN0CCB'];
+  const track=(name,values)=>{if(canTrack())window.gtag('event',name,values);};
+  // Separate fixed event names make the funnel visible in the GA4 event report without custom dimensions.
+  // Never send form values; returning to an already viewed stage is not a new stage view.
+  window.tcRequestMetric=name=>{
+    const step=/^project_step_[1-6]$/.test(name);
+    if(!canTrack() || (!step&&!['callback_submit_attempt','callback_submit_error','project_submit_attempt'].includes(name)))return;
+    if(step){if(reached.has(name))return;reached.add(name);}
+    const source=window.tcRequestOrigin?.();
+    track(name, source ? {source_path:source} : {});
+  };
   document.addEventListener('input',event=>{
     const form=event.target.closest('form[data-lead-form],form[data-request-form]');
     if(!form||typeof window.gtag!=='function'||window['ga-disable-G-PQC9YN0CCB'])return;
