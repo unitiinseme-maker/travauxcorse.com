@@ -37,6 +37,7 @@
       if (!/^[+0-9() .-]+$/.test(draft.phone || '') || !/^\d{8,15}$/.test((draft.phone || '').replace(/\D/g,''))) {status.textContent = 'Indiquez un numéro de téléphone valide.'; form.elements.phone.focus(); return;}
       draft.sending = true; button.disabled = true; status.textContent = 'Enregistrement de votre demande…';
       try {
+        window.tcRequestMetric?.("callback_submit_attempt");
         const response = await fetch('/api/ingest-request?callback=1', {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...draft, campaign:window.tcCampaign?.(), sending:undefined, website:form.elements.website.value}), signal:AbortSignal.timeout(25000)});
         const result = await response.json();
         if (!response.ok || !result.received) throw Error(result.error || 'L’enregistrement n’a pas été confirmé. Réessayez.');
@@ -45,7 +46,7 @@
           if ((node.dataset.leadCapture || 'page') === key) { const activeForm = node.querySelector('form'); if (activeForm) showSuccess(activeForm); }
         });
         if (typeof window.gtag === 'function' && !window['ga-disable-G-PQC9YN0CCB']) window.gtag('event','generate_lead',{lead_type:'callback',method:'website',source_path:draft.originPath});
-      } catch (error) {status.textContent = error.name === 'TimeoutError' ? 'La réponse prend trop de temps. Réessayez : votre demande ne sera pas envoyée deux fois.' : error.message; status.focus();}
+      } catch (error) {window.tcRequestMetric?.("callback_submit_error");status.textContent = error.name === 'TimeoutError' ? 'La réponse prend trop de temps. Réessayez : votre demande ne sera pas envoyée deux fois.' : error.message; status.focus();}
       finally {draft.sending = false; if (button.isConnected) button.disabled = false;}
     });
     mount.append(form);

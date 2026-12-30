@@ -44,7 +44,7 @@ jobs:
           const path = require('node:path');
           const assert = require('node:assert/strict');
           const root = process.cwd();
-          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse','plombier-lucciana','plombier-biguglia','renovation-salle-de-bains-corse','travaux-ajaccio','travaux-bastia','travaux-porto-vecchio','electricien-bastia'];
+          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse','plombier-lucciana','plombier-biguglia','renovation-salle-de-bains-corse','travaux-ajaccio','travaux-bastia','travaux-porto-vecchio','electricien-bastia','assainissement-lucciana-raccordement-ou-spanc','menuiseries-interieures-bastia'];
           const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
           let allowSuccess = false, callbackBody;
           const server = http.createServer(async (req,res)=>{
@@ -123,6 +123,35 @@ jobs:
               allowSuccess=true;await f.locator('button[type=submit]').click();await p.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();assert.equal(await count(),1);assert.equal(callbackBody.originPath,'/conseils/plombier-bastia/');
               assert.equal(await p.evaluate(()=>Array.from(window.dataLayer).find(x=>x[0]==='event'&&x[1]==='generate_lead')[2].source_path),'/conseils/plombier-bastia/');
               console.log('Conversion : 0 evenement pour echec simule, 1 pour succes simule apres consentement. Aucun envoi reel.');
+              // Only opted-in event counts, no names/phone/email, no duplicate views on back/next.
+              const events=()=>p.evaluate(()=>window.dataLayer.filter(x=>x[0]==='event').map(x=>[x[1],x[2]]));
+              let ev=await events();assert.equal(ev.filter(x=>x[0]==='callback_submit_attempt').length,2);assert.equal(ev.filter(x=>x[0]==='callback_submit_error').length,1);
+              await p.locator('[data-detailed-request] summary').click();
+              const df=p.locator('[data-request-form]');
+              await df.locator('[data-trade-choice]').first().check();
+              await df.locator('button[type=submit]').click();
+              await df.locator('[name=title]').fill('Test projet confidentiel');
+              await df.locator('[name=commune]').fill('Bastia');
+              await df.locator('[data-prev]').click();
+              await df.locator('button[type=submit]').click();
+              await df.locator('button[type=submit]').click();
+              await df.locator('button[type=submit]').click();
+              await df.locator('button[type=submit]').click();
+              await df.locator('[name=name]').fill('Test nom confidentiel');
+              await df.locator('[name=phone]').fill('0600000000');
+              await df.locator('[name=email]').fill('test@example.invalid');
+              await df.locator('button[type=submit]').click();
+              await df.locator('input[type=checkbox]').check();
+              await p.evaluate(()=>{HTMLFormElement.prototype.submit=function(){window.tcTestDelivery=Object.fromEntries(new FormData(this));};});
+              await df.locator('button[type=submit]').click();
+              assert.equal(await p.evaluate(()=>window.tcTestDelivery?.email),'test@example.invalid');
+              ev=await events();
+              const journey=ev.filter(x=>/^project_step_[1-6]$/.test(x[0]));
+              assert.deepEqual(journey.map(x=>x[0]),[1,2,3,4,5,6].map(i=>'project_step_'+i));
+              assert.equal(ev.filter(x=>x[0]==='project_submit_attempt').length,1);
+              assert.equal(ev.filter(x=>x[0]==='generate_lead').length,1,'Le départ vers FormSubmit ne constitue pas un prospect confirmé.');
+              for(const [name,params] of ev.filter(x=>/^project_step_|^callback_submit_|^project_submit_attempt$/.test(x[0])))assert.deepEqual(params,{source_path:'/conseils/plombier-bastia/'},name);
+              console.log('Parcours détaillé : 6 étapes uniques, 1 tentative, pas de faux prospect ni de données personnelles.');
               await c.close();
               const nc=await context(390,844),np=await nc.newPage();
               await np.goto(origin+'/conseils/travaux-porto-vecchio/');
@@ -132,6 +161,10 @@ jobs:
               await nf.locator('[name=name]').fill('Test hors mesure');await nf.locator('[name=phone]').fill('0600000000');await nf.locator('[name=commune]').fill('Porto-Vecchio');await nf.locator('[name=contactConsent]').check();
               await nf.locator('button[type=submit]').click();await np.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();
               assert.equal(callbackBody.originPath,'/conseils/travaux-porto-vecchio/');assert.equal(await np.evaluate(()=>typeof window.gtag),'undefined');
+              await np.locator('[data-detailed-request] summary').click();
+              await np.locator('[data-request-form] [data-trade-choice]').first().check();
+              await np.locator('[data-request-form] button[type=submit]').click();
+              assert.equal(await np.evaluate(()=>typeof window.gtag),'undefined');
               const details=await np.evaluate(()=>{
                 const original=HTMLFormElement.prototype.submit;let captured;
                 HTMLFormElement.prototype.submit=function(){captured=Object.fromEntries(new FormData(this));};
