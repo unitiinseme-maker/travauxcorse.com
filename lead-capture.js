@@ -12,8 +12,7 @@
     if (mount.dataset.ready) return;
     mount.dataset.ready = 'true';
     const key = mount.dataset.leadCapture || 'page';
-    const requestedOrigin = new URLSearchParams(location.search).get('depuis');
-    const draft = drafts.get(key) || {requestId: crypto.randomUUID(), originPath: requestedOrigin && /^\/(?!\/)[a-zA-Z0-9/_-]*\/?$/.test(requestedOrigin) ? requestedOrigin : location.pathname};
+    const draft = drafts.get(key) || {requestId: crypto.randomUUID(), originPath: window.tcRequestOrigin?.() || location.pathname};
     drafts.set(key, draft);
     const form = document.createElement('form'); form.className = 'lead-form'; form.dataset.leadForm = ''; form.noValidate = false;
     if (draft.received) { showSuccess(form); mount.append(form); return; }
@@ -45,7 +44,7 @@
         document.querySelectorAll('[data-lead-capture]').forEach(node => {
           if ((node.dataset.leadCapture || 'page') === key) { const activeForm = node.querySelector('form'); if (activeForm) showSuccess(activeForm); }
         });
-        if (typeof window.gtag === 'function' && !window['ga-disable-G-PQC9YN0CCB']) window.gtag('event','generate_lead',{lead_type:'callback',method:'website'});
+        if (typeof window.gtag === 'function' && !window['ga-disable-G-PQC9YN0CCB']) window.gtag('event','generate_lead',{lead_type:'callback',method:'website',source_path:draft.originPath});
       } catch (error) {status.textContent = error.name === 'TimeoutError' ? 'La réponse prend trop de temps. Réessayez : votre demande ne sera pas envoyée deux fois.' : error.message; status.focus();}
       finally {draft.sending = false; if (button.isConnected) button.disabled = false;}
     });

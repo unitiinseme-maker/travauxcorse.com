@@ -18,7 +18,7 @@ test('callback validates the public boundary and never writes without explicit c
 });
 test('three contact fields create a private, admin-readable lead and retries do not send duplicate emails',async()=>{
  const s=setup();let r=await s.call();assert.equal(r.statusCode,200);assert.deepEqual(r.body,{received:true});assert.equal(s.records.size,1);
- const [path,item]=[...s.records.entries()][0];assert.match(path,/^requests\/callbacks\//);const normalized=normalizeRequest(item);assert.equal(normalized.email,'');assert.equal(normalized.phone,body.phone);assert.equal(normalized.commune,'Bastia');assert.match(normalized.details,/electricien-bastia/);
+ const [path,item]=[...s.records.entries()][0];assert.match(path,/^requests\/callbacks\//);const normalized=normalizeRequest(item);assert.equal(normalized.email,'');assert.equal(normalized.phone,body.phone);assert.equal(normalized.commune,'Bastia');assert.match(normalized.details,/electricien-bastia/);assert.equal(normalized.originPath,body.originPath);
  assert.equal(s.emails.length,1);assert.equal(s.emails[0].to,'contact.travauxcorse@gmail.com');
  r=await s.call();assert.equal(r.statusCode,200);assert.equal(s.records.size,1);assert.equal(s.emails.length,1);
 });
