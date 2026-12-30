@@ -140,6 +140,28 @@
   document.body.appendChild(beacon);
 })();
 
+// Preserve the public guide that led to a request. No cookie, session storage or external referrer.
+// The source is contact context; Analytics events remain gated by the visitor's consent.
+(()=>{
+  if(window.self!==window.top||/^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname))return;
+  const clean=value=>typeof value==='string'&&((/^\/(?:conseils(?:\/[a-z][a-z0-9-]{0,100})?|realisations|travaux-energetiques|partenaires|deposer-une-demande|etre-rappele)\/$/.test(value)||value==='/')&&!/\d{7,}/.test(value))?value:'';
+  window.tcRequestOrigin=()=>{
+    const current=clean(location.pathname);
+    if(!['/deposer-une-demande/','/etre-rappele/'].includes(current))return current;
+    // The existing callback link carries a guide path, not a full URL.
+    const from=clean(new URLSearchParams(location.search).get('depuis'));
+    if(current==='/etre-rappele/'&&from.startsWith('/conseils/'))return from;
+    try{
+      const previous=new URL(document.referrer);
+      if(previous.origin===location.origin){
+        const source=clean(previous.pathname);
+        if(source&&!['/deposer-une-demande/','/etre-rappele/'].includes(source))return source;
+      }
+    }catch{}
+    return current;
+  };
+})();
+
 // Short first-contact form, shared by public pages and SEO guides.
 (() => {
   if (/^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname)) return;
@@ -169,12 +191,13 @@
 // Consent-gated interactions; event payloads never include entered form values.
 (()=>{
   if(window.self!==window.top||/^\/(admin|artisan|client|api|tests)(\/|$)/.test(location.pathname))return;
-  const started=new WeakSet();
+  const started=new Set();
   const track=(name,values)=>{if(typeof window.gtag==='function'&&!window['ga-disable-G-PQC9YN0CCB'])window.gtag('event',name,values);};
   document.addEventListener('input',event=>{
     const form=event.target.closest('form[data-lead-form],form[data-request-form]');
-    if(!form||started.has(form)||typeof window.gtag!=='function'||window['ga-disable-G-PQC9YN0CCB'])return;
-    started.add(form);track('project_form_start',{form_type:form.hasAttribute('data-lead-form')?'callback':'project'});
+    if(!form||typeof window.gtag!=='function'||window['ga-disable-G-PQC9YN0CCB'])return;
+    const kind=form.hasAttribute('data-lead-form')?'callback':'project';
+    if(started.has(kind))return;started.add(kind);track('project_form_start',{form_type:kind,source_path:window.tcRequestOrigin?.()||location.pathname});
   });
   document.addEventListener('click',event=>{
     const link=event.target.closest('a[href]');if(!link)return;

@@ -697,7 +697,11 @@ function sendProjectByEmail(draft, sourceForm) {
     "Documents disponibles et informations utiles": draft.files,
     "Accord de contact pour ce projet": "Oui"
   };
-  if (!draft.subject) payload._webhook = "https://travauxcorse-com.vercel.app/api/ingest-request";
+  if (!draft.subject) {
+    payload._webhook = "https://travauxcorse-com.vercel.app/api/ingest-request";
+    const source=window.tcRequestOrigin?.();
+    if(source)payload["Page d’origine"]=source;
+  }
   const delivery = document.createElement("form");
   delivery.method = "POST";
   delivery.enctype = "multipart/form-data";

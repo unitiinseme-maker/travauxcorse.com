@@ -44,13 +44,13 @@ jobs:
           const path = require('node:path');
           const assert = require('node:assert/strict');
           const root = process.cwd();
-          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse','plombier-lucciana','plombier-biguglia','renovation-salle-de-bains-corse','travaux-ajaccio'];
+          const slugs = ['climatisation-biguglia','climatisation-borgo','climatisation-lucciana','comparer-devis-travaux','electricien-borgo','plombier-bastia','plombier-borgo','renover-maison-corse','plombier-lucciana','plombier-biguglia','renovation-salle-de-bains-corse','travaux-ajaccio','travaux-bastia','travaux-porto-vecchio','electricien-bastia'];
           const types = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.woff2':'font/woff2'};
-          let allowSuccess = false;
+          let allowSuccess = false, callbackBody;
           const server = http.createServer(async (req,res)=>{
             const url = new URL(req.url,'http://127.0.0.1');
             const json = (code,data)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(data));};
-            if (url.pathname === '/api/ingest-request' && req.method === 'POST') return allowSuccess ? json(200,{received:true}) : json(500,{error:'Echec simule'});
+            if (url.pathname === '/api/ingest-request' && req.method === 'POST') {let raw='';for await(const chunk of req)raw+=chunk;callbackBody=JSON.parse(raw);return allowSuccess ? json(200,{received:true}) : json(500,{error:'Echec simule'});}
             if (req.method !== 'GET' && req.method !== 'HEAD') return json(405,{error:'Test uniquement'});
             if (url.pathname === '/api/audience') {
               const view=url.searchParams.get('view'),days=url.searchParams.get('days')||'7';
@@ -120,9 +120,29 @@ jobs:
               await f.locator('[name=name]').fill('Test local');await f.locator('[name=phone]').fill('0600000000');await f.locator('[name=commune]').fill('Bastia');await f.locator('[name=contactConsent]').check();
               const count=()=>p.evaluate(()=>window.dataLayer.filter(x=>x[0]==='event'&&x[1]==='generate_lead').length);
               await f.locator('button[type=submit]').click();await p.getByText('Echec simule',{exact:true}).waitFor();assert.equal(await count(),0);
-              allowSuccess=true;await f.locator('button[type=submit]').click();await p.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();assert.equal(await count(),1);
+              allowSuccess=true;await f.locator('button[type=submit]').click();await p.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();assert.equal(await count(),1);assert.equal(callbackBody.originPath,'/conseils/plombier-bastia/');
+              assert.equal(await p.evaluate(()=>Array.from(window.dataLayer).find(x=>x[0]==='event'&&x[1]==='generate_lead')[2].source_path),'/conseils/plombier-bastia/');
               console.log('Conversion : 0 evenement pour echec simule, 1 pour succes simule apres consentement. Aucun envoi reel.');
               await c.close();
+              const nc=await context(390,844),np=await nc.newPage();
+              await np.goto(origin+'/conseils/travaux-porto-vecchio/');
+              await np.locator('[data-consent="refused"]').click();
+              await np.locator('.editorial-hero a.primary.link-button').click();await np.waitForURL(origin+'/deposer-une-demande/');
+              const nf=np.locator('form[data-lead-form]');await nf.waitFor();
+              await nf.locator('[name=name]').fill('Test hors mesure');await nf.locator('[name=phone]').fill('0600000000');await nf.locator('[name=commune]').fill('Porto-Vecchio');await nf.locator('[name=contactConsent]').check();
+              await nf.locator('button[type=submit]').click();await np.getByText('Votre demande de rappel est bien enregistrée.',{exact:true}).waitFor();
+              assert.equal(callbackBody.originPath,'/conseils/travaux-porto-vecchio/');assert.equal(await np.evaluate(()=>typeof window.gtag),'undefined');
+              const details=await np.evaluate(()=>{
+                const original=HTMLFormElement.prototype.submit;let captured;
+                HTMLFormElement.prototype.submit=function(){captured=Object.fromEntries(new FormData(this));};
+                try{sendProjectByEmail({name:'Test détaillé',email:'test@example.invalid',phone:'0600000000',categories:['Plomberie'],title:'Projet local',commune:'Porto-Vecchio'},document.querySelector('[data-request-form]'));}
+                finally{HTMLFormElement.prototype.submit=original;}
+                return captured;
+              });
+              assert.equal(details['Page d’origine'],'/conseils/travaux-porto-vecchio/');
+              assert.equal(details._webhook,'https://travauxcorse-com.vercel.app/api/ingest-request');
+              assert.equal(details.Campagne,'{}');
+              console.log('Origine des deux formulaires enregistrée même sans Analytics ; aucun événement GA ni envoi réel.');await nc.close();
               // Private dashboard simulated locally; no actual administrator session, data or external requests.
               for(const [width,height] of [[390,844],[1440,1000]]){
                 const ac=await context(width,height), ap=await ac.newPage();

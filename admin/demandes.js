@@ -52,6 +52,8 @@
       const card=document.createElement('article');card.className='portal-card';
       const heading=document.createElement('h2');heading.textContent=item.title||'Demande de travaux';card.append(heading);
       for(const [label,key] of [['Date (UTC)','date'],['Nom','name'],['Email','email'],['Téléphone','phone'],['Métiers','trades'],['Commune','commune'],['Délai','delay'],['Budget','budget'],['Bien','property'],['Surface','surface'],['Description','description'],['Documents et informations','details']])line(card,label,item[key]);
+      line(card,'Page d’origine',item.originPath||'Non renseignée');
+      if(item.campaign?.utm_source)line(card,'Campagne',[item.campaign.utm_source,item.campaign.utm_medium,item.campaign.utm_campaign,item.campaign.utm_content].filter(Boolean).join(' · '));
       line(card,'Statut',item.status);
       for(const a of item.assignedArtisans||[]){if(a.response)line(card,'Réponse de '+a.name,a.response);}
       for(const q of item.quotes||[]){const a=(item.assignedArtisans||[]).find(x=>x.id===q.assignmentId);line(card,'Devis de '+(a?.name||'entreprise'),q.amount+' € HT · '+q.status+' · '+q.description);}
